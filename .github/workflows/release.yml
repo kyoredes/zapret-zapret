@@ -33,7 +33,9 @@ jobs:
           } else {
             $tag = "${{ github.ref_name }}"
           }
-          "tag=$tag" >> $env:GITHUB_OUTPUT
+          $bundleName = "zapret-zapret-$tag-win64"
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          "bundle_name=$bundleName" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
 
       - name: Set up uv
         uses: astral-sh/setup-uv@v5
@@ -57,8 +59,7 @@ jobs:
       - name: Assemble release bundle
         shell: pwsh
         run: |
-          $tag = "${{ steps.meta.outputs.tag }}"
-          $bundleName = "zapret-zapret-$tag-win64"
+          $bundleName = "${{ steps.meta.outputs.bundle_name }}"
           $bundleDir = "release/$bundleName"
           New-Item -ItemType Directory -Force "$bundleDir/bin" | Out-Null
 
@@ -74,8 +75,6 @@ jobs:
             "README.md" `
             "$bundleDir/"
 
-          "bundle_name=$bundleName" >> $env:GITHUB_OUTPUT
-
       - name: Install WinRAR CLI for .rar packaging
         shell: pwsh
         run: |
@@ -89,15 +88,21 @@ jobs:
         shell: pwsh
         run: |
           $name = "${{ steps.meta.outputs.bundle_name }}"
+          if (-not $name) { throw "bundle_name output is empty!" }
           Push-Location release
 
           7z a -tzip -mx=9 "$name.zip" "$name"
+          if ($LASTEXITCODE -ne 0) { throw "7z zip failed with $LASTEXITCODE" }
+
           7z a -t7z -mx=9 "$name.7z" "$name"
+          if ($LASTEXITCODE -ne 0) { throw "7z 7z failed with $LASTEXITCODE" }
 
           if (Get-Command rar -ErrorAction SilentlyContinue) {
             rar a -r -m5 "$name.rar" "$name"
+            if ($LASTEXITCODE -ne 0) { throw "rar failed with $LASTEXITCODE" }
           } elseif (Test-Path "C:\Program Files\WinRAR\Rar.exe") {
             & "C:\Program Files\WinRAR\Rar.exe" a -r -m5 "$name.rar" "$name"
+            if ($LASTEXITCODE -ne 0) { throw "Rar.exe failed with $LASTEXITCODE" }
           } else {
             Write-Warning "WinRAR CLI not found; skipping .rar archive."
           }
