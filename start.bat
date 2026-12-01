@@ -14,6 +14,15 @@ if %errorlevel% neq 0 (
     exit /b
 )
 
+:: Standalone release binary (no Python / uv required)
+if exist "%~dp0bin\zapret-zapret.exe" (
+    echo Starting zapret-zapret...
+    "%~dp0bin\zapret-zapret.exe" --blocklist "%~dp0blocklist.txt" %*
+    pause
+    exit /b %errorlevel%
+)
+
+:: Source mode via uv
 where uv >nul 2>&1
 if %errorlevel% neq 0 (
     echo [INFO] uv not found, installing uv...
@@ -28,6 +37,6 @@ if %errorlevel% neq 0 (
     exit /b 1
 )
 
-echo Starting zapret-zapret blocker via uv...
-uv run blocker.py %*
+echo Starting zapret-zapret via uv...
+uv run blocker.py --blocklist "%~dp0blocklist.txt" %*
 pause

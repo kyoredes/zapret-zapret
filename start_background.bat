@@ -13,6 +13,22 @@ if %errorlevel% neq 0 (
     exit /b
 )
 
+:: Stop previous background instance if running
+if exist "%~dp0blocker.pid" (
+    for /f "usebackq delims=" %%P in ("%~dp0blocker.pid") do taskkill /F /PID %%P >nul 2>&1
+    del /f /q "%~dp0blocker.pid" >nul 2>&1
+)
+
+:: Standalone release binary (windowless, no Python / uv required)
+if exist "%~dp0bin\zapret-zapret-bg.exe" (
+    start "" "%~dp0bin\zapret-zapret-bg.exe" --blocklist "%~dp0blocklist.txt" --log-file "%~dp0blocker.log" --pid-file "%~dp0blocker.pid" %*
+    echo [OK] zapret-zapret started in background. Logs: blocker.log
+    echo Use stop.bat to stop it.
+    timeout /t 3 >nul
+    exit /b 0
+)
+
+:: Source mode via uv
 where uv >nul 2>&1
 if %errorlevel% neq 0 (
     echo [INFO] Installing uv...
@@ -34,12 +50,6 @@ if %errorlevel% neq 0 (
     exit /b 1
 )
 
-:: Stop previous background instance if running
-if exist "%~dp0blocker.pid" (
-    for /f "usebackq delims=" %%P in ("%~dp0blocker.pid") do taskkill /F /PID %%P >nul 2>&1
-    del /f /q "%~dp0blocker.pid" >nul 2>&1
-)
-
 set "PYTHONW=%~dp0.venv\Scripts\pythonw.exe"
 if not exist "%PYTHONW%" (
     echo [ERROR] pythonw.exe not found at "%PYTHONW%".
@@ -47,7 +57,7 @@ if not exist "%PYTHONW%" (
     exit /b 1
 )
 
-start "" /b "%PYTHONW%" "%~dp0blocker.py" --log-file "%~dp0blocker.log" --pid-file "%~dp0blocker.pid" %*
+start "" /b "%PYTHONW%" "%~dp0blocker.py" --blocklist "%~dp0blocklist.txt" --log-file "%~dp0blocker.log" --pid-file "%~dp0blocker.pid" %*
 echo [OK] zapret-zapret started in background. Logs: blocker.log
 echo Use stop.bat to stop it.
 timeout /t 3 >nul

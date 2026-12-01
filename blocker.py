@@ -183,13 +183,25 @@ def parse_ports(raw: str) -> list[int]:
     return result
 
 
+def default_blocklist_path() -> Path:
+    candidates = [Path.cwd() / "blocklist.txt"]
+    if getattr(sys, "frozen", False):
+        exe_dir = Path(sys.executable).resolve().parent
+        candidates.extend([exe_dir / "blocklist.txt", exe_dir.parent / "blocklist.txt"])
+    candidates.append(Path(__file__).resolve().with_name("blocklist.txt"))
+    for p in candidates:
+        if p.exists():
+            return p
+    return candidates[-1]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="WinDivert outbound domain & IP blocker (zapret + local proxy compatible)."
     )
     parser.add_argument(
         "--blocklist",
-        default=str(Path(__file__).with_name("blocklist.txt")),
+        default=str(default_blocklist_path()),
         help="Path to blocklist file (default: blocklist.txt)",
     )
     parser.add_argument(

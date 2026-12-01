@@ -1,0 +1,121 @@
+name: Build & Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v0.1.0)"
+        required: true
+        default: "v0.1.0"
+
+permissions:
+  contents: write
+
+jobs:
+  release-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Determine release tag
+        id: meta
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            $tag = "${{ github.event.inputs.tag }}"
+          } else {
+            $tag = "${{ github.ref_name }}"
+          }
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install Python and dependencies
+        shell: pwsh
+        run: |
+          uv python install 3.12
+          uv sync --group build
+
+      - name: Run unit tests
+        shell: pwsh
+        run: uv run python -m unittest discover -s tests -v
+
+      - name: Build standalone executables with PyInstaller
+        shell: pwsh
+        run: uv run pyinstaller --clean --noconfirm zapret-zapret.spec
+
+      - name: Assemble release bundle
+        shell: pwsh
+        run: |
+          $tag = "${{ steps.meta.outputs.tag }}"
+          $bundleName = "zapret-zapret-$tag-win64"
+          $bundleDir = "release/$bundleName"
+          New-Item -ItemType Directory -Force "$bundleDir/bin" | Out-Null
+
+          Copy-Item -Recurse -Force "dist/zapret-zapret/*" "$bundleDir/bin/"
+          Copy-Item -Force `
+            "start.bat", `
+            "start_observe.bat", `
+            "start_background.bat", `
+            "stop.bat", `
+            "install_autostart.bat", `
+            "uninstall_autostart.bat", `
+            "blocklist.txt", `
+            "README.md" `
+            "$bundleDir/"
+
+          "bundle_name=$bundleName" >> $env:GITHUB_OUTPUT
+
+      - name: Install WinRAR CLI for .rar packaging
+        shell: pwsh
+        run: |
+          choco install winrar -y --no-progress
+          $rarDir = "C:\Program Files\WinRAR"
+          if (Test-Path "$rarDir\Rar.exe") {
+            "$rarDir" >> $env:GITHUB_PATH
+          }
+
+      - name: Pack archives (.zip, .7z, .rar) and checksums
+        shell: pwsh
+        run: |
+          $name = "${{ steps.meta.outputs.bundle_name }}"
+          Push-Location release
+
+          7z a -tzip -mx=9 "$name.zip" "$name"
+          7z a -t7z -mx=9 "$name.7z" "$name"
+
+          if (Get-Command rar -ErrorAction SilentlyContinue) {
+            rar a -r -m5 "$name.rar" "$name"
+          } elseif (Test-Path "C:\Program Files\WinRAR\Rar.exe") {
+            & "C:\Program Files\WinRAR\Rar.exe" a -r -m5 "$name.rar" "$name"
+          } else {
+            Write-Warning "WinRAR CLI not found; skipping .rar archive."
+          }
+
+          $archives = Get-ChildItem -File | Where-Object { $_.Extension -in ".zip", ".7z", ".rar" } | Sort-Object Name
+          $lines = foreach ($f in $archives) {
+            $h = (Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower()
+            "$h  $($f.Name)"
+          }
+          $lines | Set-Content -Encoding utf8 "SHA256SUMS.txt"
+          Get-ChildItem -File | Select-Object Name, Length | Format-Table -AutoSize
+          Pop-Location
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: zapret-zapret ${{ steps.meta.outputs.tag }}
+          generate_release_notes: true
+          files: |
+            release/*.zip
+            release/*.7z
+            release/*.rar
+            release/SHA256SUMS.txt

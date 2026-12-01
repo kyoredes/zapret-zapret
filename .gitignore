@@ -3,6 +3,9 @@ __pycache__/
 *$py.class
 .venv/
 venv/
+build/
+dist/
+release/
 *.log
 *.pid
 .DS_Store

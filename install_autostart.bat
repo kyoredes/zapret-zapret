@@ -8,6 +8,17 @@ if %errorlevel% neq 0 (
     exit /b
 )
 
+set "BLOCKLIST=%~dp0blocklist.txt"
+set "LOGFILE=%~dp0blocker.log"
+set "PIDFILE=%~dp0blocker.pid"
+
+:: Standalone release binary (no Python / uv required)
+if exist "%~dp0bin\zapret-zapret-bg.exe" (
+    set "TASK_CMD=\"%~dp0bin\zapret-zapret-bg.exe\" --blocklist \"%BLOCKLIST%\" --log-file \"%LOGFILE%\" --pid-file \"%PIDFILE%\""
+    goto :register
+)
+
+:: Source mode via uv
 where uv >nul 2>&1
 if %errorlevel% neq 0 (
     echo [INFO] Installing uv...
@@ -22,12 +33,10 @@ if %errorlevel% neq 0 (
     exit /b 1
 )
 
-set "PYTHONW=%~dp0.venv\Scripts\pythonw.exe"
-set "SCRIPT=%~dp0blocker.py"
-set "LOGFILE=%~dp0blocker.log"
-set "PIDFILE=%~dp0blocker.pid"
+set "TASK_CMD=\"%~dp0.venv\Scripts\pythonw.exe\" \"%~dp0blocker.py\" --blocklist \"%BLOCKLIST%\" --log-file \"%LOGFILE%\" --pid-file \"%PIDFILE%\""
 
-schtasks /Create /F /TN "zapret-zapret" /SC ONLOGON /RL HIGHEST /TR "\"%PYTHONW%\" \"%SCRIPT%\" --log-file \"%LOGFILE%\" --pid-file \"%PIDFILE%\""
+:register
+schtasks /Create /F /TN "zapret-zapret" /SC ONLOGON /RL HIGHEST /TR "%TASK_CMD%"
 if %errorlevel% neq 0 (
     echo [ERROR] Failed to create scheduled task.
     pause
