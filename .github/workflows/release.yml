@@ -65,6 +65,7 @@ jobs:
 
           Copy-Item -Recurse -Force "dist/zapret-zapret/*" "$bundleDir/bin/"
           Copy-Item -Force `
+            "service.bat", `
             "start.bat", `
             "start_observe.bat", `
             "start_background.bat", `
