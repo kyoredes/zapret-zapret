@@ -4,5 +4,6 @@ __pycache__/
 .venv/
 venv/
 *.log
+*.pid
 .DS_Store
 Thumbs.db

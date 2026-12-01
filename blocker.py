@@ -6,11 +6,12 @@ import argparse
 import ctypes
 import datetime
 import ipaddress
+import os
 import signal
 import sys
 import threading
 from pathlib import Path
-from typing import Optional
+from typing import Optional, TextIO
 
 from parsers import (
     Blocklist,
@@ -97,6 +98,18 @@ def inspect_packet(
     return None, None, None
 
 
+def _emit(msg: str, print_lock: threading.Lock, log_fp: Optional[TextIO]) -> None:
+    with print_lock:
+        if log_fp is not None:
+            log_fp.write(msg + "\n")
+            log_fp.flush()
+        if sys.stdout is not None:
+            try:
+                print(msg, flush=True)
+            except OSError:
+                pass
+
+
 def run_worker(
     name: str,
     flt: str,
@@ -107,6 +120,7 @@ def run_worker(
     log_all: bool,
     stop_event: threading.Event,
     print_lock: threading.Lock,
+    log_fp: Optional[TextIO] = None,
 ) -> None:
     import pydivert  # Imported lazily so parsers & helpers work cross-platform
 
@@ -114,12 +128,10 @@ def run_worker(
         w = pydivert.WinDivert(flt, priority=priority)
         w.open()
     except Exception as exc:
-        with print_lock:
-            print(f"[{_ts()}] [ERROR] {name}: failed to open WinDivert ({exc})")
+        _emit(f"[{_ts()}] [ERROR] {name}: failed to open WinDivert ({exc})", print_lock, log_fp)
         return
 
-    with print_lock:
-        print(f"[{_ts()}] [OK] {name} active (priority={priority})")
+    _emit(f"[{_ts()}] [OK] {name} active (priority={priority})", print_lock, log_fp)
 
     try:
         while not stop_event.is_set():
@@ -139,15 +151,13 @@ def run_worker(
 
             if rule:
                 action = "DRY-DROP" if dry_run else "BLOCKED"
-                with print_lock:
-                    print(f"[{_ts()}] [{action}] ({proto}) {target}  [rule: {rule}]")
+                _emit(f"[{_ts()}] [{action}] ({proto}) {target}  [rule: {rule}]", print_lock, log_fp)
                 if dry_run:
                     w.send(packet)
                 continue
 
             if log_all and target:
-                with print_lock:
-                    print(f"[{_ts()}] [ALLOW]   ({proto}) {target}")
+                _emit(f"[{_ts()}] [ALLOW]   ({proto}) {target}", print_lock, log_fp)
 
             w.send(packet)
     finally:
@@ -208,6 +218,16 @@ def main() -> int:
         action="store_true",
         help="Print all observed SNI/HTTP/proxy domains",
     )
+    parser.add_argument(
+        "--log-file",
+        default=None,
+        help="Optional file path to append log output (useful in background mode)",
+    )
+    parser.add_argument(
+        "--pid-file",
+        default=None,
+        help="Optional file path to write current PID (used by stop.bat)",
+    )
     args = parser.parse_args()
 
     if sys.platform != "win32":
@@ -227,16 +247,25 @@ def main() -> int:
     ports = parse_ports(args.ports)
     proxy_ports = parse_ports(args.proxy_ports)
 
-    print(
-        f"Loaded {len(blocklist.domains)} domain rule(s) and {len(blocklist.networks)} IP/CIDR rule(s) "
-        f"from {blocklist_path.name}"
-    )
-    if args.dry_run:
-        print("Mode: DRY-RUN (nothing will be dropped)")
-    print("Press Ctrl+C to stop.\n")
-
     stop_event = threading.Event()
     print_lock = threading.Lock()
+    log_fp: Optional[TextIO] = (
+        open(args.log_file, "a", encoding="utf-8") if args.log_file else None
+    )
+    pid_path = Path(args.pid_file) if args.pid_file else None
+    if pid_path:
+        pid_path.write_text(str(os.getpid()), encoding="utf-8")
+
+    _emit(
+        f"[{_ts()}] Loaded {len(blocklist.domains)} domain rule(s) and "
+        f"{len(blocklist.networks)} IP/CIDR rule(s) from {blocklist_path.name}",
+        print_lock,
+        log_fp,
+    )
+    if args.dry_run:
+        _emit(f"[{_ts()}] Mode: DRY-RUN (nothing will be dropped)", print_lock, log_fp)
+    _emit(f"[{_ts()}] Press Ctrl+C to stop.", print_lock, log_fp)
+
     threads: list[threading.Thread] = []
 
     net_filter = build_network_filter(blocklist, ports)
@@ -252,6 +281,7 @@ def main() -> int:
             args.log_all,
             stop_event,
             print_lock,
+            log_fp,
         ),
         daemon=True,
     )
@@ -271,6 +301,7 @@ def main() -> int:
                 args.log_all,
                 stop_event,
                 print_lock,
+                log_fp,
             ),
             daemon=True,
         )
@@ -290,8 +321,16 @@ def main() -> int:
             stop_event.wait(0.5)
     except KeyboardInterrupt:
         stop_event.set()
+    finally:
+        _emit(f"[{_ts()}] Stopping...", print_lock, log_fp)
+        if log_fp is not None:
+            log_fp.close()
+        if pid_path and pid_path.exists():
+            try:
+                pid_path.unlink()
+            except OSError:
+                pass
 
-    print("\nStopping...")
     return 0
 
 
