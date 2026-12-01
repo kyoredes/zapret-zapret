@@ -18,8 +18,11 @@ jobs:
   release-windows:
     runs-on: windows-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - name: Checkout repository (SHA-256 compatible)
+        shell: pwsh
+        run: |
+          $ref = "${{ github.ref_name }}"
+          git clone --depth 1 --branch $ref "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" .
 
       - name: Determine release tag
         id: meta
