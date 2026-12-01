@@ -1,0 +1,12 @@
+# zapret-zapret blocklist
+# One domain suffix or IPv4/CIDR per line. Lines starting with # are comments.
+# Domain entries automatically match the domain itself AND all subdomains
+# (e.g. "example.com" blocks "example.com", "api.example.com", "ws.example.com").
+
+# --- Domains (examples, add your own) ---
+# example.com
+# tracker.example.org
+
+# --- Direct IPs / CIDRs (examples, add your own) ---
+# 203.0.113.10
+# 198.51.100.0/24
