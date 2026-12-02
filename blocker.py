@@ -30,6 +30,23 @@ def is_admin() -> bool:
         return False
 
 
+def disable_console_quick_edit() -> None:
+    """Disable Windows cmd.exe QuickEdit mode so clicking the window never freezes packet forwarding."""
+    if sys.platform != "win32":
+        return
+    try:
+        kernel32 = ctypes.windll.kernel32
+        handle = kernel32.GetStdHandle(-10)  # STD_INPUT_HANDLE
+        mode = ctypes.c_uint32()
+        if kernel32.GetConsoleMode(handle, ctypes.byref(mode)):
+            ENABLE_QUICK_EDIT_MODE = 0x0040
+            ENABLE_EXTENDED_FLAGS = 0x0080
+            new_mode = (mode.value & ~ENABLE_QUICK_EDIT_MODE) | ENABLE_EXTENDED_FLAGS
+            kernel32.SetConsoleMode(handle, new_mode)
+    except Exception:
+        pass
+
+
 def build_network_filter(blocklist: Blocklist, ports: list[int]) -> str:
     clauses: list[str] = []
     if ports:
@@ -250,6 +267,8 @@ def main() -> int:
     if not is_admin():
         print("Error: please run as Administrator (required for WinDivert).")
         return 1
+
+    disable_console_quick_edit()
 
     blocklist_path = Path(args.blocklist)
     if not blocklist_path.exists():
