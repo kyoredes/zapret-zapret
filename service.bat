@@ -16,6 +16,15 @@ cls
 echo ==================================================
 echo              zapret-zapret  service
 echo ==================================================
+set "RULES_COUNT=0"
+if exist "%~dp0blocklist.txt" (
+    for /f "usebackq delims=" %%C in (`powershell -NoProfile -Command "$l = Get-Content '%~dp0blocklist.txt' | ForEach-Object { ($_ -split '#')[0].Trim() } | Where-Object { $_ }; @($l).Count"`) do set "RULES_COUNT=%%C"
+)
+if "!RULES_COUNT!"=="0" (
+    echo.
+    echo [WARN] blocklist.txt пустой ^(0 активных правил^) — ничего не блокируется!
+    echo        Добавьте домены/IP через пункт 7.
+)
 echo.
 echo   1. Запустить (с окном консоли)
 echo   2. Запустить в фоне (без окна)
@@ -128,9 +137,9 @@ schtasks /Query /TN "zapret-zapret" >nul 2>&1 && (echo   Задача "zapret-za
 echo.
 echo [Blocklist]
 if exist "%~dp0blocklist.txt" (
-    powershell -NoProfile -Command "$lines = Get-Content '%~dp0blocklist.txt' | ForEach-Object { ($_ -split '#')[0].Trim() } | Where-Object { $_ }; '  Активных правил: ' + $lines.Count"
+    powershell -NoProfile -Command "$lines = @(Get-Content '%~dp0blocklist.txt' | ForEach-Object { ($_ -split '#')[0].Trim() } | Where-Object { $_ }); if ($lines.Count -eq 0) { '  [WARN] Активных правил: 0 (блоклист пустой, ничего не блокируется!)' } else { '  Активных правил: ' + $lines.Count }"
 ) else (
-    echo   Файл blocklist.txt не найден!
+    echo   [WARN] Файл blocklist.txt не найден!
 )
 
 echo.

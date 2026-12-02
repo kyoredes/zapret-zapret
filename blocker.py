@@ -275,6 +275,13 @@ def main() -> int:
         print_lock,
         log_fp,
     )
+    if not blocklist.domains and not blocklist.networks:
+        _emit(
+            f"[{_ts()}] [WARN] {blocklist_path.name} has 0 active rules — nothing will be blocked! "
+            f"Add domains or IPs to {blocklist_path}",
+            print_lock,
+            log_fp,
+        )
     if args.dry_run:
         _emit(f"[{_ts()}] Mode: DRY-RUN (nothing will be dropped)", print_lock, log_fp)
     _emit(f"[{_ts()}] Press Ctrl+C to stop.", print_lock, log_fp)
