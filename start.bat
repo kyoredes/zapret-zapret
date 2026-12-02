@@ -14,10 +14,10 @@ if %errorlevel% neq 0 (
     exit /b
 )
 
-:: Standalone release binary (no Python / uv required)
-if exist "%~dp0bin\zapret-zapret.exe" (
+:: Standalone release bundle (signed Python Embeddable, no installation required)
+if exist "%~dp0bin\python\python.exe" (
     echo Starting zapret-zapret...
-    "%~dp0bin\zapret-zapret.exe" --blocklist "%~dp0blocklist.txt" %*
+    "%~dp0bin\python\python.exe" "%~dp0bin\blocker.py" --blocklist "%~dp0blocklist.txt" %*
     pause
     exit /b %errorlevel%
 )

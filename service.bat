@@ -49,8 +49,8 @@ goto :menu
 
 :run_console
 cls
-if exist "%~dp0bin\zapret-zapret.exe" (
-    "%~dp0bin\zapret-zapret.exe" --blocklist "%~dp0blocklist.txt"
+if exist "%~dp0bin\python\python.exe" (
+    "%~dp0bin\python\python.exe" "%~dp0bin\blocker.py" --blocklist "%~dp0blocklist.txt"
 ) else (
     uv run blocker.py --blocklist "%~dp0blocklist.txt"
 )
@@ -65,8 +65,8 @@ goto :menu
 
 :run_observe
 cls
-if exist "%~dp0bin\zapret-zapret.exe" (
-    "%~dp0bin\zapret-zapret.exe" --blocklist "%~dp0blocklist.txt" --log-all
+if exist "%~dp0bin\python\python.exe" (
+    "%~dp0bin\python\python.exe" "%~dp0bin\blocker.py" --blocklist "%~dp0blocklist.txt" --log-all
 ) else (
     uv run blocker.py --blocklist "%~dp0blocklist.txt" --log-all
 )
@@ -111,8 +111,8 @@ goto :menu
 cls
 echo === Диагностика zapret-zapret ===
 echo.
-if exist "%~dp0bin\zapret-zapret.exe" (
-    echo [Режим]       Готовый релиз ^(bin\zapret-zapret.exe^)
+if exist "%~dp0bin\python\python.exe" (
+    echo [Режим]       Готовый релиз ^(signed Python Embeddable^)
 ) else (
     echo [Режим]       Исходники ^(uv^)
     where uv >nul 2>&1 && (echo [uv]          Установлен) || (echo [uv]          НЕ найден)
@@ -120,7 +120,7 @@ if exist "%~dp0bin\zapret-zapret.exe" (
 
 echo.
 echo [Процесс]
-powershell -NoProfile -Command "$p = Get-CimInstance Win32_Process | Where-Object { $_.Name -match '^zapret-zapret(-bg)?\.exe$' -or ($_.Name -match '^pythonw?\.exe$' -and $_.CommandLine -like '*blocker.py*') }; if ($p) { $p | Select-Object ProcessId, Name, CreationDate | Format-Table -AutoSize } else { '  Не запущен' }"
+powershell -NoProfile -Command "$p = Get-CimInstance Win32_Process | Where-Object { $_.Name -match '^pythonw?\.exe$' -and $_.CommandLine -like '*blocker.py*' }; if ($p) { $p | Select-Object ProcessId, Name, CreationDate | Format-Table -AutoSize } else { '  Не запущен' }"
 
 echo [Автозапуск]
 schtasks /Query /TN "zapret-zapret" >nul 2>&1 && (echo   Задача "zapret-zapret" установлена) || (echo   Не установлен)
@@ -152,18 +152,19 @@ if exist "%~dp0tests\test_parsers.py" (
     ) else (
         echo [WARN] uv не найден — не удалось запустить unittest.
     )
-) else if exist "%~dp0bin\zapret-zapret.exe" (
-    echo Проверка бинарника ^(dry-run / help^)...
-    "%~dp0bin\zapret-zapret.exe" --help >nul 2>&1
+) else if exist "%~dp0bin\python\python.exe" (
+    echo Проверка портативного Python и модулей...
+    "%~dp0bin\python\python.exe" -c "import pydivert, parsers; print('[OK] pydivert + parsers loaded')"
+    "%~dp0bin\python\python.exe" "%~dp0bin\blocker.py" --help >nul 2>&1
     if !errorlevel! equ 0 (
-        echo [OK] bin\zapret-zapret.exe запускается корректно.
+        echo [OK] bin\blocker.py запускается корректно.
     ) else (
-        echo [ERROR] Ошибка запуска bin\zapret-zapret.exe
+        echo [ERROR] Ошибка запуска bin\blocker.py
     )
-    if exist "%~dp0bin\zapret-zapret-bg.exe" (
-        echo [OK] bin\zapret-zapret-bg.exe на месте.
+    if exist "%~dp0bin\python\pythonw.exe" (
+        echo [OK] bin\python\pythonw.exe на месте.
     ) else (
-        echo [ERROR] bin\zapret-zapret-bg.exe отсутствует.
+        echo [ERROR] bin\python\pythonw.exe отсутствует.
     )
     if exist "%~dp0blocklist.txt" (
         echo [OK] blocklist.txt найден.

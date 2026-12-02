@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. v0.1.0)"
+        description: "Release tag (e.g. v0.2.0)"
         required: true
-        default: "v0.1.0"
+        default: "v0.2.0"
 
 permissions:
   contents: write
@@ -42,28 +42,44 @@ jobs:
         with:
           enable-cache: true
 
-      - name: Install Python and dependencies
+      - name: Run unit tests
         shell: pwsh
         run: |
           uv python install 3.12
-          uv sync --group build
+          uv sync
+          uv run python -m unittest discover -s tests -v
 
-      - name: Run unit tests
-        shell: pwsh
-        run: uv run python -m unittest discover -s tests -v
-
-      - name: Build standalone executables with PyInstaller
-        shell: pwsh
-        run: uv run pyinstaller --clean --noconfirm zapret-zapret.spec
-
-      - name: Assemble release bundle
+      - name: Assemble portable release bundle (signed Python Embeddable)
         shell: pwsh
         run: |
+          $pyVer = "3.12.8"
           $bundleName = "${{ steps.meta.outputs.bundle_name }}"
           $bundleDir = "release/$bundleName"
-          New-Item -ItemType Directory -Force "$bundleDir/bin" | Out-Null
+          $pyDir = "$bundleDir/bin/python"
+          New-Item -ItemType Directory -Force "$pyDir/Lib/site-packages" | Out-Null
 
-          Copy-Item -Recurse -Force "dist/zapret-zapret/*" "$bundleDir/bin/"
+          # 1. Download official PSF-signed Python Embeddable package
+          $embedZip = "python-$pyVer-embed-amd64.zip"
+          Invoke-WebRequest -Uri "https://www.python.org/ftp/python/$pyVer/$embedZip" -OutFile $embedZip
+          Expand-Archive -Path $embedZip -DestinationPath $pyDir -Force
+          Remove-Item $embedZip -Force
+
+          # 2. Install pydivert into the portable site-packages
+          uv pip install --python 3.12 --target "$pyDir/Lib/site-packages" "pydivert>=2.1.0"
+
+          # 3. Configure python312._pth so portable Python finds bin/ and site-packages
+          @(
+            "python312.zip",
+            ".",
+            "..",
+            "Lib/site-packages",
+            "import site"
+          ) | Set-Content -Encoding ascii "$pyDir/python312._pth"
+
+          # 4. Copy application scripts into bin/
+          Copy-Item -Force "blocker.py", "parsers.py" "$bundleDir/bin/"
+
+          # 5. Copy user-facing launchers and docs to the bundle root
           Copy-Item -Force `
             "service.bat", `
             "start.bat", `
@@ -75,6 +91,12 @@ jobs:
             "blocklist.txt", `
             "README.md" `
             "$bundleDir/"
+
+          # 6. Smoke-test the portable Python bundle
+          & "$pyDir/python.exe" -c "import pydivert, parsers; print('PORTABLE_IMPORT_OK')"
+          if ($LASTEXITCODE -ne 0) { throw "Portable import smoke test failed" }
+          & "$pyDir/python.exe" "$bundleDir/bin/blocker.py" --help | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "Portable CLI smoke test failed" }
 
       - name: Install WinRAR CLI for .rar packaging
         shell: pwsh

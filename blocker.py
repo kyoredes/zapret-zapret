@@ -184,15 +184,16 @@ def parse_ports(raw: str) -> list[int]:
 
 
 def default_blocklist_path() -> Path:
-    candidates = [Path.cwd() / "blocklist.txt"]
-    if getattr(sys, "frozen", False):
-        exe_dir = Path(sys.executable).resolve().parent
-        candidates.extend([exe_dir / "blocklist.txt", exe_dir.parent / "blocklist.txt"])
-    candidates.append(Path(__file__).resolve().with_name("blocklist.txt"))
+    here = Path(__file__).resolve().parent
+    candidates = [
+        Path.cwd() / "blocklist.txt",
+        here / "blocklist.txt",
+        here.parent / "blocklist.txt",
+    ]
     for p in candidates:
         if p.exists():
             return p
-    return candidates[-1]
+    return candidates[1]
 
 
 def main() -> int:

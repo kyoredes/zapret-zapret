@@ -19,9 +19,9 @@ if exist "%~dp0blocker.pid" (
     del /f /q "%~dp0blocker.pid" >nul 2>&1
 )
 
-:: Standalone release binary (windowless, no Python / uv required)
-if exist "%~dp0bin\zapret-zapret-bg.exe" (
-    start "" "%~dp0bin\zapret-zapret-bg.exe" --blocklist "%~dp0blocklist.txt" --log-file "%~dp0blocker.log" --pid-file "%~dp0blocker.pid" %*
+:: Standalone release bundle (signed Python Embeddable pythonw.exe, windowless)
+if exist "%~dp0bin\python\pythonw.exe" (
+    start "" /b "%~dp0bin\python\pythonw.exe" "%~dp0bin\blocker.py" --blocklist "%~dp0blocklist.txt" --log-file "%~dp0blocker.log" --pid-file "%~dp0blocker.pid" %*
     echo [OK] zapret-zapret started in background. Logs: blocker.log
     echo Use stop.bat to stop it.
     timeout /t 3 >nul

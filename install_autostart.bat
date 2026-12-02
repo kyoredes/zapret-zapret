@@ -12,9 +12,9 @@ set "BLOCKLIST=%~dp0blocklist.txt"
 set "LOGFILE=%~dp0blocker.log"
 set "PIDFILE=%~dp0blocker.pid"
 
-:: Standalone release binary (no Python / uv required)
-if exist "%~dp0bin\zapret-zapret-bg.exe" (
-    set "TASK_CMD=\"%~dp0bin\zapret-zapret-bg.exe\" --blocklist \"%BLOCKLIST%\" --log-file \"%LOGFILE%\" --pid-file \"%PIDFILE%\""
+:: Standalone release bundle (signed Python Embeddable)
+if exist "%~dp0bin\python\pythonw.exe" (
+    set "TASK_CMD=\"%~dp0bin\python\pythonw.exe\" \"%~dp0bin\blocker.py\" --blocklist \"%BLOCKLIST%\" --log-file \"%LOGFILE%\" --pid-file \"%PIDFILE%\""
     goto :register
 )
 
