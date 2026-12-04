@@ -65,7 +65,7 @@ jobs:
           Remove-Item $embedZip -Force
 
           # 2. Install pydivert into the portable site-packages
-          uv pip install --python 3.12 --target "$pyDir/Lib/site-packages" "pydivert>=2.1.0"
+          uv pip install --python 3.12 --target "$pyDir/Lib/site-packages" "pydivert>=4.0.1,<5"
 
           # 3. Configure python312._pth so portable Python finds bin/ and site-packages
           @(
@@ -77,7 +77,8 @@ jobs:
           ) | Set-Content -Encoding ascii "$pyDir/python312._pth"
 
           # 4. Copy application scripts into bin/
-          Copy-Item -Force "blocker.py", "parsers.py" "$bundleDir/bin/"
+          Copy-Item -Force "blocker.py", "parsers.py", "windivert_hide.py" "$bundleDir/bin/"
+          Copy-Item -Recurse -Force "windivert-hide" "$bundleDir/"
 
           # 5. Copy user-facing launchers and docs to the bundle root
           Copy-Item -Force `
@@ -86,6 +87,7 @@ jobs:
             "start_observe.bat", `
             "start_background.bat", `
             "stop.bat", `
+            "stop_drivers.ps1", `
             "install_autostart.bat", `
             "uninstall_autostart.bat", `
             "blocklist.txt", `
@@ -97,6 +99,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Portable import smoke test failed" }
           & "$pyDir/python.exe" "$bundleDir/bin/blocker.py" --help | Out-Null
           if ($LASTEXITCODE -ne 0) { throw "Portable CLI smoke test failed" }
+          & "$pyDir/python.exe" "$bundleDir/bin/windivert_hide.py" status
+          if ($LASTEXITCODE -ne 0) { throw "WinDivert Hide assets smoke test failed" }
+          # Load the Monkey DLL and bind all pydivert functions without opening a driver.
+          & "$pyDir/python.exe" -c "from windivert_hide import configure; assert configure(True); print('MONKEY_DLL_LOAD_OK')"
+          if ($LASTEXITCODE -ne 0) { throw "Monkey DLL compatibility smoke test failed" }
 
       - name: Install WinRAR CLI for .rar packaging
         shell: pwsh

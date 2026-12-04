@@ -1,0 +1,20 @@
+Upstream: https://github.com/bol-van/zapret-win-bundle/tree/caf11b2d799325453e7eb9faa7217f771a268bfb/windivert-hide
+Revision: caf11b2d799325453e7eb9faa7217f771a268bfb
+
+WinDivert.dll and Monkey64.sys are unmodified upstream files.
+README.txt is the original upstream documentation.
+Monkey64.sys is the signed WinDivert driver under a different filename.
+WinDivert.dll is upstream's rebuilt library selecting the Monkey service/file.
+
+SHA256:
+944368b7a6eb0a97701e152a9171267db66377cc31bde415ab5da22c7a09cc43  WinDivert.dll
+8da085332782708d8767bcace5327a6ec7283c17cfb85e40b03cd2323a90ddc2  Monkey64.sys
+
+WinDivert source and license:
+https://github.com/basil00/WinDivert/tree/v2.2.2
+WinDivert is dual licensed: LGPL v3 or GPL v2. See included LICENSE.
+
+This application's stop.bat removes only its own driver service.
+To remove a Monkey service installed by a different application, use that
+application's uninstaller. The upstream monkey_delete.cmd requires tools/elevator
+from the complete zapret-win-bundle and is not included here.

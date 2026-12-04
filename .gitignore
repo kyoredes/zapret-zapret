@@ -8,5 +8,6 @@ dist/
 release/
 *.log
 *.pid
+.windivert-hide
 .DS_Store
 Thumbs.db

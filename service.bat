@@ -38,10 +38,15 @@ echo   7. Открыть blocklist.txt
 echo   8. Показать лог (blocker.log)
 echo   9. Диагностика
 echo  10. Запустить тесты / проверку сборки
+if exist "%~dp0.windivert-hide" (
+    echo  11. WinDivert Hide: ВКЛ ^(Monkey^) — выключить
+) else (
+    echo  11. WinDivert Hide: ВЫКЛ — включить
+)
 echo   0. Выход
 echo.
 set "choice="
-set /p "choice=Выберите пункт [0-10]: "
+set /p "choice=Выберите пункт [0-11]: "
 
 if "%choice%"=="1" goto :run_console
 if "%choice%"=="2" goto :run_bg
@@ -53,6 +58,7 @@ if "%choice%"=="7" goto :edit_blocklist
 if "%choice%"=="8" goto :show_log
 if "%choice%"=="9" goto :diagnostics
 if "%choice%"=="10" goto :run_tests
+if "%choice%"=="11" goto :toggle_hide
 if "%choice%"=="0" exit /b 0
 goto :menu
 
@@ -120,6 +126,8 @@ goto :menu
 cls
 echo === Диагностика zapret-zapret ===
 echo.
+call :hide_command status
+echo.
 if exist "%~dp0bin\python\python.exe" (
     echo [Режим]       Готовый релиз ^(signed Python Embeddable^)
 ) else (
@@ -150,6 +158,30 @@ echo.
 pause
 goto :menu
 
+:toggle_hide
+cls
+set "HIDE_ACTION=enable"
+if exist "%~dp0.windivert-hide" set "HIDE_ACTION=disable"
+call :hide_command !HIDE_ACTION!
+if errorlevel 1 (
+    echo [ERROR] Не удалось изменить режим WinDivert Hide.
+) else (
+    call "%~dp0stop.bat"
+    echo.
+    echo Закройте другие программы с WinDivert перед сменой драйвера.
+    echo Запустите блокировщик снова через пункт 1, 2 или 3.
+)
+pause
+goto :menu
+
+:hide_command
+if exist "%~dp0bin\python\python.exe" (
+    "%~dp0bin\python\python.exe" "%~dp0bin\windivert_hide.py" %1
+) else (
+    uv run python "%~dp0windivert_hide.py" %1
+)
+exit /b %errorlevel%
+
 :run_tests
 cls
 echo === Запуск тестов ===
@@ -163,7 +195,7 @@ if exist "%~dp0tests\test_parsers.py" (
     )
 ) else if exist "%~dp0bin\python\python.exe" (
     echo Проверка портативного Python и модулей...
-    "%~dp0bin\python\python.exe" -c "import pydivert, parsers; print('[OK] pydivert + parsers loaded')"
+    "%~dp0bin\python\python.exe" -c "import pydivert, parsers, windivert_hide; windivert_hide.validate_assets(windivert_hide.project_root()); print('[OK] pydivert + parsers + WinDivert Hide loaded')"
     "%~dp0bin\python\python.exe" "%~dp0bin\blocker.py" --help >nul 2>&1
     if !errorlevel! equ 0 (
         echo [OK] bin\blocker.py запускается корректно.

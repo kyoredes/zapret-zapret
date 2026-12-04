@@ -13,6 +13,8 @@ import threading
 from pathlib import Path
 from typing import Optional, TextIO
 
+from windivert_hide import configure as configure_windivert_hide
+
 from parsers import (
     Blocklist,
     extract_http_host,
@@ -258,6 +260,12 @@ def main() -> int:
         default=None,
         help="Optional file path to write current PID (used by stop.bat)",
     )
+    parser.add_argument(
+        "--windivert-hide",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Use upstream Monkey driver (default: saved service.bat setting)",
+    )
     args = parser.parse_args()
 
     if sys.platform != "win32":
@@ -283,6 +291,18 @@ def main() -> int:
     print_lock = threading.Lock()
     log_fp: Optional[TextIO] = (
         open(args.log_file, "a", encoding="utf-8") if args.log_file else None
+    )
+    try:
+        hide_enabled = configure_windivert_hide(args.windivert_hide)
+    except (OSError, ValueError, ImportError) as exc:
+        _emit(f"[{_ts()}] [ERROR] WinDivert Hide: {exc}", print_lock, log_fp)
+        if log_fp is not None:
+            log_fp.close()
+        return 1
+    _emit(
+        f"[{_ts()}] WinDivert Hide: {'ON (Monkey)' if hide_enabled else 'OFF (WinDivert)'}",
+        print_lock,
+        log_fp,
     )
     pid_path = Path(args.pid_file) if args.pid_file else None
     if pid_path:

@@ -5,5 +5,5 @@ description = "WinDivert outbound domain & IP blocker (zapret + local proxy comp
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
-    "pydivert>=2.1.0; sys_platform == 'win32'",
+    "pydivert>=4.0.1,<5; sys_platform == 'win32'",
 ]
