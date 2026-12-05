@@ -15,7 +15,8 @@ class TestWinDivertHide(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.root = Path(self.tmp.name)
+        # Windows TEMP can use an 8.3 alias (RUNNER~1); project_root resolves it.
+        self.root = Path(self.tmp.name).resolve()
         shutil.copytree(hide.project_root() / "windivert-hide", self.root / "windivert-hide")
 
     def test_bundled_assets_are_exact_upstream_files(self):
